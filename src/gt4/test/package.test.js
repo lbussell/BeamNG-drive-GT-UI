@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { unzipSync, strFromU8 } from 'fflate'
 import { loadImage } from '@napi-rs/canvas'
-import { apps } from '../src/ui/gt4/apps.js'
+import { apps } from '../ui/gt4/apps.js'
 
 const zip = unzipSync(readFileSync('dist/gt4hud.zip'))
 const files = Object.keys(zip)
@@ -17,7 +17,7 @@ test('ZIP is rooted at the game directories and contains the runtime only', () =
     assert.match(path, /^(ui|lua|scripts|settings)\//)
     assert.ok(!path.includes('..') && !path.includes('\\'))
     if (/^ui\/gt4|^lua\/|^scripts\//.test(path)) {
-      assert.ok(readFileSync('src/' + path).equals(zip[path]))
+      assert.ok(readFileSync(new URL('../' + path, import.meta.url)).equals(zip[path]))
     }
   }
   for (const path of ['scripts/gt4hud/modScript.lua', 'lua/ge/extensions/gt4Race.lua',

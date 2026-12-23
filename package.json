@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
+    "screenshots": "node tools/build.mjs --screenshots",
     "pretest": "npm run build",
     "test": "node --test",
-    "check": "npm test && luajit test/telemetry.lua"
+    "check": "npm test && luajit src/gt4/test/telemetry.lua"
   },
   "devDependencies": {
     "@napi-rs/canvas": "1.2.1",

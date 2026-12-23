@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gearText, vehicleData } from '../src/ui/gt4/vehicle.js'
-import { scales } from '../src/ui/gt4/analog.js'
+import { gearText, vehicleData } from '../ui/gt4/vehicle.js'
+import { scales } from '../ui/gt4/analog.js'
 
 test('manual, automatic and sequential gear readouts', () => {
   for (const [gear, index, display] of [

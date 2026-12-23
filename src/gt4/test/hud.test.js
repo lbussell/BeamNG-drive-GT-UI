@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
-import { mount } from '../src/ui/gt4/hud.js'
+import { mount } from '../ui/gt4/hud.js'
 
 globalThis.Path2D = Path2D
 globalThis.document = { createElement: () => createCanvas(1, 1) }

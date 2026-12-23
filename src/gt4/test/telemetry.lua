@@ -24,7 +24,7 @@ for i, corner in ipairs({"RR", "FL", "RL", "FR"}) do
   wheels.wheels[key] = {name = "nonstandard" .. key, downForce = 3500, node1 = key, radius = .32}
 end
 
-local vehicle = dofile("src/lua/vehicle/extensions/gt4Telemetry.lua")
+local vehicle = dofile("src/gt4/lua/vehicle/extensions/gt4Telemetry.lua")
 vehicle.onExtensionLoaded()
 vehicle.updateGFX(.1)
 assert(sent.nitrous == nil and sent.suggested == nil)
@@ -53,7 +53,7 @@ vehicle.updateGFX(1)
 assert(not sent)
 print("Vehicle telemetry passed")
 
-local race = dofile("src/lua/ge/extensions/gt4Race.lua")
+local race = dofile("src/gt4/lua/ge/extensions/gt4Race.lua")
 local state = {active = true, placement = 4, currentLap = 0, historicTimes = {}}
 local session = {states = {[carId] = state}, started = true, lapCount = 3}
 race.onRaceStarted({race = session})

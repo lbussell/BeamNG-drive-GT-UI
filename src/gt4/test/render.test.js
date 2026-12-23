@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
-import { apps, paint } from '../src/ui/gt4/apps.js'
-import { sample } from '../tools/sample.mjs'
+import { apps, paint } from '../ui/gt4/apps.js'
+import { sample } from '../sample.mjs'
 
 globalThis.Path2D = Path2D
 globalThis.document = { createElement: () => createCanvas(1, 1) }

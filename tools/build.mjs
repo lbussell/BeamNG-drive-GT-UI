@@ -1,36 +1,34 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { zipSync } from 'fflate'
-import { apps, paint } from '../src/ui/gt4/apps.js'
-import { sample } from './sample.mjs'
+import { writeScreenshots } from './screenshots.mjs'
 
 globalThis.Path2D = Path2D
+
+// Each src/<game>/mod.mjs describes one independently installable HUD.
+const { positionals: [game = 'gt4'], values } = parseArgs({
+  allowPositionals: true, options: { screenshots: { type: 'boolean' } },
+})
+if (!/^[a-z][a-z0-9]*$/.test(game)) throw new Error('Expected a game ID such as gt4')
+const { apps, paint, sample, catalog, layouts, viewport, previewWidths = {} } = await import(`../src/${game}/mod.mjs`)
+const label = game.toUpperCase()
 const root = fileURLToPath(new URL('../', import.meta.url))
-const out = join(root, 'dist/gt4hud')
+const source = join(root, 'src', game)
+const out = join(root, 'dist', game + 'hud')
 const { version } = JSON.parse(readFileSync(join(root, 'package.json')))
-const catalog = {
-  position: ['Position', 'Your current position in a race.', 35, 14],
-  lap: ['Lap', 'Current lap and total laps.', 156, 14],
-  lapTimes: ['Lap Times', 'Best and last completed laps to the millisecond.', 1048, 10],
-  pedals: ['Pedals', 'Brake and throttle input bars.', 42, 597],
-  tires: ['Tires', 'Estimated tire heat and wear, plus puncture and wheel damage indicators.', 96, 597],
-  fuel: ['Fuel and Warnings', 'Fuel, optional nitrous, driving aids, brake and oil warnings.', 168, 627],
-  gForce: ['G-Meter', 'Lateral acceleration from −2 to +2 G.', 450, 652],
-  digital: ['Digital Gauges', 'Speed, gear, segmented tachometer, shift light and downshift suggestion.', 969, 626],
-  analog: ['Analog Gauges', 'Twin dials with fuel, warnings, pedals, gear, speed, odometer, lateral G and optional boost.', (1280 - apps.analog.width) / 2, 515],
-}
 const cap = key => key[0].toUpperCase() + key.slice(1)
-const directive = key => 'gt4' + cap(key)
+const directive = key => game + cap(key)
 const percent = n => Number((n * 100).toFixed(4)) + '%'
 
 // BeamNG uses background-position semantics for percentage coordinates.
 function placement(key, x = catalog[key][2], y = catalog[key][3]) {
   const { width, height } = apps[key]
   return {
-    width: percent(width / 1280), height: percent(height / 720),
-    left: percent(x / (1280 - width)), top: percent(y / (720 - height)),
+    width: percent(width / viewport.width), height: percent(height / viewport.height),
+    left: percent(x / (viewport.width - width)), top: percent(y / (viewport.height - height)),
   }
 }
 
@@ -39,11 +37,11 @@ function entryPoint(key) {
   return {
     restrict: 'EA',
     replace: true,
-    template: '<canvas role="img" aria-label="GT4 ${catalog[key][0]}" style="display:block;width:100%;height:100%;pointer-events:none"></canvas>',
+    template: '<canvas role="img" aria-label="${label} ${catalog[key][0]}" style="display:block;width:100%;height:100%;pointer-events:none"></canvas>',
     link: function (scope, element) {
-      const url = new URL((window.__bngHttpBase || '') + '/ui/gt4/hud.js', document.baseURI)
+      const url = new URL((window.__bngHttpBase || '') + '/ui/${game}/hud.js', document.baseURI)
       import(url.href).then(hud => hud.mount('${key}', scope, element[0]))
-        .catch(error => console.error('[GT4 ${key}]', error))
+        .catch(error => console.error('[${label} ${key}]', error))
     },
   }
 }])
@@ -59,9 +57,7 @@ function preview(key) {
   ctx.fillStyle = background
   ctx.fillRect(0, 0, 750, 360)
   const app = apps[key]
-  // The selector crops the image vertically. Omit the empty boost margin
-  // from the preview sizing for the naturally aspirated sample.
-  const factor = Math.min(690 / (key === 'analog' ? 670 : app.width), 276 / app.height)
+  const factor = Math.min(690 / (previewWidths[key] ?? app.width), 276 / app.height)
   const face = createCanvas(Math.round(app.width * factor), Math.round(app.height * factor))
   paint(face.getContext('2d'), app, sample[key] || sample.driving)
   ctx.drawImage(face, (750 - face.width) / 2, (360 - face.height) / 2)
@@ -77,39 +73,43 @@ function add(path, data) {
 }
 const json = obj => JSON.stringify(obj, null, 2) + '\n'
 
-for (const file of readdirSync(join(root, 'src'), { recursive: true }).sort()) {
-  if (/\.(lua|js)$/.test(file)) add(file.replaceAll('\\', '/'), readFileSync(join(root, 'src', file)))
+// Keep the game's folder structure intact and leave tests and tooling out of the ZIP.
+for (const file of readdirSync(source, { recursive: true }).sort()) {
+  const path = file.replaceAll('\\', '/')
+  if (/^(lua|scripts|ui)\/.*\.(lua|js)$/.test(path)) add(path, readFileSync(join(source, file)))
 }
 
+const gallery = {}
 for (const [key, [title, description]] of Object.entries(catalog)) {
   const id = directive(key)
-  const tag = id.replace(/[A-Z]/g, c => '-' + c.toLowerCase())
-  const dir = 'ui/modules/apps/' + id.replace(/^gt/, 'GT') + '/'
+  const slug = key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())
+  const tag = game + '-' + slug
+  const dir = 'ui/modules/apps/' + label + cap(key) + '/'
   const racing = apps[key].race
   add(dir + 'app.json', json({
-    name: 'GT4 ' + title,
-    author: 'GT4 HUD', version, description,
+    name: label + ' ' + title,
+    author: label + ' HUD', version, description,
     types: ['ui.apps.categories.' + (racing ? 'racing' : 'vehicle_info')],
     category: racing ? 'Gameplay' : 'Dashboard', interactive: 'no',
     directive: id, domElement: '<' + tag + '></' + tag + '>',
     css: placement(key), preserveAspectRatio: true,
   }))
   add(dir + 'app.js', entryPoint(key))
-  add(dir + 'app.png', preview(key))
+  gallery[slug] = preview(key)
+  add(dir + 'app.png', gallery[slug])
 }
 
-function layout(name, instruments) {
-  const entries = ['position', 'lap', 'lapTimes', ...instruments]
-  const apps = entries.map(entry => {
+for (const [name, entries] of Object.entries(layouts)) {
+  const layoutApps = entries.map(entry => {
     const [key, x, y] = Array.isArray(entry) ? entry : [entry]
     return { appName: directive(key), placement: placement(key, x, y) }
   })
-  add('settings/ui_apps/originalLayouts/gt4/gt4' + name + '.uilayout.json',
-    json({ title: 'GT4 ' + name, type: 'freeroam', version: 1, apps }))
+  add(`settings/ui_apps/originalLayouts/${game}/${game}${name}.uilayout.json`,
+    json({ title: label + ' ' + name, type: 'freeroam', version: 1, apps: layoutApps }))
 }
-layout('Chase', ['pedals', 'tires', 'fuel', 'gForce', 'digital'])
-layout('Bumper', [['tires', 191, 594], 'analog'])
 
-const target = join(root, 'dist/gt4hud.zip')
+const target = out + '.zip'
 writeFileSync(target, zipSync(archive, { level: 9, mtime: new Date(2025, 0, 1) }))
-console.log('Built ' + relative(root, target) + ' with ' + Object.keys(catalog).length + ' apps and two layouts.')
+console.log('Built ' + relative(root, target) + ' with ' + Object.keys(catalog).length + ' apps and ' + Object.keys(layouts).length + ' layouts.')
+
+if (values.screenshots) await writeScreenshots(join(root, 'screenshots', game), gallery)

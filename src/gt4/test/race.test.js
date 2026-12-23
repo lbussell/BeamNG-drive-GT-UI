@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { raceUpdate, timeString } from '../src/ui/gt4/race.js'
-import { apps } from '../src/ui/gt4/apps.js'
+import { raceUpdate, timeString } from '../ui/gt4/race.js'
+import { apps } from '../ui/gt4/apps.js'
 
 test('race timing is tabular, rounded, and distinguishes no lap from a real time', () => {
   for (const invalid of [undefined, null, NaN, Infinity, 0, -3]) assert.equal(timeString(invalid), "-'--.---")
