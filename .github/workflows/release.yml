@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version (e.g. 1.2.3). Leave blank to use package.json.
+        description: Version to tag (e.g. 0.1.0 or v0.1.0-rc.1). Blank uses the current tag or publishes a calculated prerelease.
         type: string
         required: false
 
@@ -19,43 +19,47 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
 
-      - name: Set release version
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          sudo apt-get update
+          sudo apt-get install -y luajit
+
+      - name: Resolve release tag
         id: version
         env:
           VERSION: ${{ inputs.version }}
-        run: |
-          version=${VERSION:-$(node -p "require('./package.json').version")}
-          version=${version#v}
-          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Enter a release version such as 1.2.3."
-            exit 1
-          fi
-          npm version --ignore-scripts --no-git-tag-version --allow-same-version "$version"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+        run: node tools/release.mjs "$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build and test the mod
+        env:
+          HUD_RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          CREATE_TAG: ${{ steps.version.outputs.create }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y luajit
-          npm ci --ignore-scripts
+          # Stage a new tag only in the runner until the tests pass.
+          if [[ "$CREATE_TAG" == true ]]; then
+            git tag --no-sign "$HUD_RELEASE_TAG" "$GITHUB_SHA"
+          fi
           npm run check
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
+          CREATE_TAG: ${{ steps.version.outputs.create }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
-          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
-          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
-            echo "::error::Tag $TAG already exists. Choose a new version."
-            exit 1
+          if [[ "$CREATE_TAG" == true ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
           fi
           gh release create "$TAG" dist/gt4hud.zip \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease="$PRERELEASE" \
             --title "Gran Turismo 4 HUD for BeamNG.drive $TAG" --generate-notes

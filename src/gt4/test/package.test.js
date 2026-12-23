@@ -5,12 +5,18 @@ import { runInNewContext } from 'node:vm'
 import { unzipSync, strFromU8 } from 'fflate'
 import { loadImage } from '@napi-rs/canvas'
 import { apps } from '../ui/gt4/apps.js'
+import { gitVersion } from '../../../tools/version.mjs'
 
 const zip = unzipSync(readFileSync('dist/gt4hud.zip'))
 const files = Object.keys(zip)
 const manifests = files.filter(path => path.endsWith('/app.json'))
 const json = path => JSON.parse(strFromU8(zip[path]))
 const names = new Set(manifests.map(path => json(path).directive))
+
+test('all app manifests carry the Git version of this build', () => {
+  const expected = process.env.HUD_RELEASE_TAG?.replace(/^[vV]/, '') ?? gitVersion(process.cwd()).version
+  for (const path of manifests) assert.equal(json(path).version, expected, path)
+})
 
 test('ZIP is rooted at the game directories and contains the runtime only', () => {
   for (const path of files) {

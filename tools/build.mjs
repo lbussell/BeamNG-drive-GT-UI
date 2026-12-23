@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { zipSync } from 'fflate'
 import { writeScreenshots } from './screenshots.mjs'
+import { gitVersion } from './version.mjs'
 
 globalThis.Path2D = Path2D
 
@@ -18,7 +19,7 @@ const label = game.toUpperCase()
 const root = fileURLToPath(new URL('../', import.meta.url))
 const source = join(root, 'src', game)
 const out = join(root, 'dist', game + 'hud')
-const { version } = JSON.parse(readFileSync(join(root, 'package.json')))
+const { version } = gitVersion(root)
 const cap = key => key[0].toUpperCase() + key.slice(1)
 const directive = key => game + cap(key)
 const percent = n => Number((n * 100).toFixed(4)) + '%'
@@ -110,6 +111,6 @@ for (const [name, entries] of Object.entries(layouts)) {
 
 const target = out + '.zip'
 writeFileSync(target, zipSync(archive, { level: 9, mtime: new Date(2025, 0, 1) }))
-console.log('Built ' + relative(root, target) + ' with ' + Object.keys(catalog).length + ' apps and ' + Object.keys(layouts).length + ' layouts.')
+console.log('Built ' + relative(root, target) + ' ' + version + ' with ' + Object.keys(catalog).length + ' apps and ' + Object.keys(layouts).length + ' layouts.')
 
 if (values.screenshots) await writeScreenshots(join(root, 'screenshots', game), gallery)
