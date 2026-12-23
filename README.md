@@ -6,7 +6,9 @@
 
 ![GT4 Bumper layout with analog gauges](docs/bumper.png)
 
-[Analog gauges with warning lights](docs/analog-detail.png) | [All nine HUD apps](docs/apps.png)
+![GT4 analog gauges with warning lights](docs/analog-detail.png)
+
+![All nine GT4 apps in the BeamNG.drive HUD Apps menu](docs/apps.png)
 
 ## How to install
 
