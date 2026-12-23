@@ -1,0 +1,61 @@
+name: Release mod
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (e.g. 1.2.3). Leave blank to use package.json.
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+concurrency: release-mod
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Set release version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          version=${VERSION:-$(node -p "require('./package.json').version")}
+          version=${version#v}
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Enter a release version such as 1.2.3."
+            exit 1
+          fi
+          npm version --ignore-scripts --no-git-tag-version --allow-same-version "$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test the mod
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+          npm ci --ignore-scripts
+          npm run check
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+            echo "::error::Tag $TAG already exists. Choose a new version."
+            exit 1
+          fi
+          gh release create "$TAG" dist/gt4hud.zip \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Gran Turismo 4 HUD for BeamNG.drive $TAG" --generate-notes

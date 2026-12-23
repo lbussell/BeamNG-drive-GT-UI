@@ -1,0 +1,16 @@
+{
+  "name": "beamng-gt4-hud",
+  "version": "1.0.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "pretest": "npm run build",
+    "test": "node --test",
+    "check": "npm test && luajit test/telemetry.lua"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "fflate": "0.8.4"
+  }
+}
