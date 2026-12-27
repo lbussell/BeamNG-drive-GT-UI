@@ -1,5 +1,6 @@
 {
   "name": "beamng-gt4-hud",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
